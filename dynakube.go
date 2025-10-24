@@ -161,12 +161,12 @@ func (c *Client) Create(ctx context.Context, obj client.Object, opts ...client.C
 func (c *Client) Apply(ctx context.Context, obj runtime.ApplyConfiguration, opts ...client.ApplyOption) error {
 
 	data, err := json.Marshal(obj)
-	if err != nil {
+	if err != nil { // untested section
 		return fmt.Errorf("failed to marshal apply configuration: %w", err)
 	}
 
 	u := &unstructured.Unstructured{}
-	if err := json.Unmarshal(data, u); err != nil {
+	if err := json.Unmarshal(data, u); err != nil { // untested section
 		return fmt.Errorf("failed to unmarshal apply configuration: %w", err)
 	}
 
@@ -178,7 +178,7 @@ func (c *Client) Apply(ctx context.Context, obj runtime.ApplyConfiguration, opts
 
 	applyPatch := client.RawPatch(types.ApplyPatchType, data)
 
-	if err := c.Patch(ctx, u, applyPatch, patchOpts); err != nil {
+	if err := c.Patch(ctx, u, applyPatch, patchOpts); err != nil { // untested section
 		return err
 	}
 

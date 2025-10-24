@@ -12,7 +12,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
-	corev1apply "k8s.io/client-go/applyconfigurations/core/v1"
+	corev1applyconfigurations "k8s.io/client-go/applyconfigurations/core/v1"
 	testing2 "k8s.io/client-go/testing"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -175,16 +175,31 @@ var _ = Describe("Dynakube", func() {
 	})
 
 	Context("Apply", func() {
-		It("applies configuration", func() {
-			c = NewClient(customScheme)
+		It("works", func() {
+			stub := stubPod()
+			c = NewClient(customScheme, stub)
 
-			// Create an apply configuration
-			applyConfig := corev1apply.ConfigMap("test-configmap", "test-ns").
-				WithLabels(map[string]string{"app": "test"}).
-				WithData(map[string]string{"key": "value"})
+			expected := stubPod()
+			expected.Labels = map[string]string{"foo": "bar"}
+			expected.Spec.HostNetwork = true
 
-			err := c.Apply(context.Background(), applyConfig)
-			Expect(err).To(BeNil())
+			By("applying changes via patch object", func() {
+				patch := corev1applyconfigurations.Pod(stub.Name, stub.Namespace).
+					WithLabels(expected.Labels).
+					WithSpec(corev1applyconfigurations.PodSpec().
+						WithHostNetwork(expected.Spec.HostNetwork))
+
+				err := c.Apply(context.Background(), patch)
+
+				Expect(err).To(BeNil())
+			})
+
+			By("verifying applied changes", func() {
+				actual := &corev1.Pod{}
+				Expect(c.Get(context.Background(), types.NamespacedName{Namespace: "test-ns", Name: "test"}, actual)).To(Succeed())
+				Expect(actual.Labels).To(Equal(expected.Labels))
+				Expect(actual.Spec.HostNetwork).To(Equal(expected.Spec.HostNetwork))
+			})
 		})
 	})
 
