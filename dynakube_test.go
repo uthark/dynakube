@@ -12,6 +12,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
+	corev1apply "k8s.io/client-go/applyconfigurations/core/v1"
 	testing2 "k8s.io/client-go/testing"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -170,6 +171,20 @@ var _ = Describe("Dynakube", func() {
 		It("fails on unregistered schema", func() {
 			c = NewClient(customScheme)
 			Expect(func() { c.AddObjects(&v1.Deployment{}) }).To(Panic())
+		})
+	})
+
+	Context("Apply", func() {
+		It("applies configuration", func() {
+			c = NewClient(customScheme)
+
+			// Create an apply configuration
+			applyConfig := corev1apply.ConfigMap("test-configmap", "test-ns").
+				WithLabels(map[string]string{"app": "test"}).
+				WithData(map[string]string{"key": "value"})
+
+			err := c.Apply(context.Background(), applyConfig)
+			Expect(err).To(BeNil())
 		})
 	})
 
