@@ -12,6 +12,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
+	corev1applyconfigurations "k8s.io/client-go/applyconfigurations/core/v1"
 	testing2 "k8s.io/client-go/testing"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -170,6 +171,35 @@ var _ = Describe("Dynakube", func() {
 		It("fails on unregistered schema", func() {
 			c = NewClient(customScheme)
 			Expect(func() { c.AddObjects(&v1.Deployment{}) }).To(Panic())
+		})
+	})
+
+	Context("Apply", func() {
+		It("works", func() {
+			stub := stubPod()
+			c = NewClient(customScheme, stub)
+
+			expected := stubPod()
+			expected.Labels = map[string]string{"foo": "bar"}
+			expected.Spec.HostNetwork = true
+
+			By("applying changes via patch object", func() {
+				patch := corev1applyconfigurations.Pod(stub.Name, stub.Namespace).
+					WithLabels(expected.Labels).
+					WithSpec(corev1applyconfigurations.PodSpec().
+						WithHostNetwork(expected.Spec.HostNetwork))
+
+				err := c.Apply(context.Background(), patch)
+
+				Expect(err).To(BeNil())
+			})
+
+			By("verifying applied changes", func() {
+				actual := &corev1.Pod{}
+				Expect(c.Get(context.Background(), types.NamespacedName{Namespace: "test-ns", Name: "test"}, actual)).To(Succeed())
+				Expect(actual.Labels).To(Equal(expected.Labels))
+				Expect(actual.Spec.HostNetwork).To(Equal(expected.Spec.HostNetwork))
+			})
 		})
 	})
 

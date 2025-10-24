@@ -10,6 +10,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/dynamic/fake"
 	"k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/client-go/testing"
@@ -154,6 +155,39 @@ func (c *Client) List(ctx context.Context, list client.ObjectList, opts ...clien
 func (c *Client) Create(ctx context.Context, obj client.Object, opts ...client.CreateOption) error {
 	action := testing.NewCreateAction(schema.GroupVersionResource{}, obj.GetNamespace(), obj)
 	return c.invokeAction(action, obj)
+}
+
+// Apply applies the given obj.
+func (c *Client) Apply(ctx context.Context, obj runtime.ApplyConfiguration, opts ...client.ApplyOption) error {
+
+	data, err := json.Marshal(obj)
+	if err != nil { // untested section
+		return fmt.Errorf("failed to marshal apply configuration: %w", err)
+	}
+
+	u := &unstructured.Unstructured{}
+	if err := json.Unmarshal(data, u); err != nil { // untested section
+		return fmt.Errorf("failed to unmarshal apply configuration: %w", err)
+	}
+
+	applyOpts := &client.ApplyOptions{}
+	applyOpts.ApplyOptions(opts)
+
+	patchOpts := &client.PatchOptions{}
+	patchOpts.Raw = applyOpts.AsPatchOptions()
+
+	applyPatch := client.RawPatch(types.ApplyPatchType, data)
+
+	if err := c.Patch(ctx, u, applyPatch, patchOpts); err != nil { // untested section
+		return err
+	}
+
+	namespace := u.GetNamespace()
+	name := u.GetName()
+
+	action := testing.NewPatchAction(schema.GroupVersionResource{}, namespace, name, types.ApplyPatchType, data)
+	return c.invokeAction(action, u)
+
 }
 
 // Delete deletes the given obj.
